@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NYPD Cost Counter</title>
+  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
+</head>
+<body>
+
+  <!-- Splash / Start Screen -->
+  <div id="splash">
+
+    <!-- Scattered photos -->
+    <div class="splash-images">
+      <img class="splash-img img-p1" src="cop1.jpeg"    alt="">
+      <img class="splash-img img-p2" src="copfig1.png"  alt="">
+      <img class="splash-img img-p3" src="cop2.jpeg"    alt="">
+      <img class="splash-img img-p4" src="copfig2.png"  alt="">
+      <img class="splash-img img-p5" src="copfig3.png"  alt="">
+      <img class="splash-img img-p6" src="cop3.jpeg"    alt="">
+    </div>
+
+    <div class="splash-inner">
+      <div class="splash-icon">
+        <img src="logo.png" alt="Logo">
+      </div>
+
+      <h1><span>New York</span><span>Incident Counter</span></h1>
+
+      <p class="tagline">Point Your Camera At Officers &amp; Vehicles.<br>See What Your Tax Dollars Are Paying — Live.</p>
+
+      <button id="startBtn">ENTER SITE</button>
+
+      <div class="methodology">
+        Cost Methodology: Average Officer: $2.17/Min &bull; NYPD Vehicle: $0.83/Min<br>
+        <span>Based On NYC FY2024 Budget &amp; NYPD Headcount Data</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="hidden">
+    <!-- Live feed canvas -->
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div id="totalDisplay">
+        <div class="hud-top-row">
+          <div class="hud-label">NYPD INCIDENT TOTAL</div>
+          <div id="recIndicator"><span class="dot"></span> LIVE</div>
+        </div>
+        <div id="totalAmount">$0.00</div>
+        <div class="hud-sublabel"><span id="detectionCount">0</span> DETECTED - <span id="elapsedTime">0:00</span> ELAPSED</div>
+      </div>
+    </div>
+
+    <!-- Bottom bar -->
+    <div id="bottomBar">
+      <div id="statusMsg">Initializing detector…</div>
+      <button id="infoBtn">INFO</button>
+      <button id="resetBtn">RESET COUNTER</button>
+    </div>
+
+    <!-- Info Drawer -->
+    <div id="infoDrawer" class="hidden">
+      <button id="closeDrawer">✕ CLOSE</button>
+      <h2>Methodology</h2>
+      <ul>
+        <li><strong>Officer cost:</strong> $2.17/min — based on ~$113k avg total compensation (salary + benefits + pension), NYC FY2024 Adopted Budget.</li>
+        <li><strong>NYPD vehicle:</strong> $0.83/min — based on ~$437M fleet budget / ~35,000 vehicle-hours daily.</li>
+        <li><strong>Detection:</strong> Uses TensorFlow.js COCO-SSD model running locally in your browser. Detected persons are analyzed for NYPD navy-blue uniform colors — officers and sergeants are counted; pedestrians are shown with a dashed gray box and excluded from the cost total. Cars, trucks, and buses are counted as NYPD vehicles.</li>
+        <li><strong>Accuracy note:</strong> Detection is probabilistic. This tool is for public awareness and educational purposes.</li>
+      </ul>
+      <div class="sources">
+        <strong>Sources:</strong><br>
+        NYC Office of Management &amp; Budget — <em>FY2024 Adopted Budget</em><br>
+        NYPD Annual Report — Headcount &amp; Fleet Data<br>
+        Citizens Budget Commission — NYPD Personnel Cost Analysis
+      </div>
+      <hr class="drawer-divider">
+      <div class="contact">
+        <strong>Contact:</strong><br>
+        <a href="mailto:nsedlazek@gmail.com">nsedlazek@gmail.com</a><br>
+        <a href="https://vacconn.com" target="_blank" rel="noopener">vacconn.com</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
+  <script src="costs.js?v=6" defer></script>
+  <script src="app.js?v=16" defer></script>
+</body>
+</html>

@@ -12,15 +12,34 @@ const BLACK = [20, 20, 20];
 const WHITE = [230, 230, 230];
 const RED = [200, 30, 30];
 const NYPD_BLUE = [0, 82, 165];
+const DARK_NAVY = [18, 19, 26]; // how uniforms usually look on camera: almost black, slightly blue
+const KHAKI = [180, 160, 120];
 const PERSON = [100, 100, 100, 250];
 const CAR = [100, 100, 300, 200];
 
-test('navy torso is an officer', () => {
+/** Samples `top` above the waist and `bottom` below it. */
+const outfit = (top, bottom) => (x, y, w, h) =>
+  (y + h / 2 < PERSON[1] + PERSON[3] * 0.55 ? top : bottom);
+
+test('navy uniform is an officer', () => {
   assert.equal(classifyPerson(PERSON, () => solid(...NAVY)), 'officer');
 });
 
 test('red shirt is a pedestrian', () => {
   assert.equal(classifyPerson(PERSON, () => solid(...RED)), 'pedestrian');
+});
+
+test('almost-black navy uniform is an officer even when the belt blends in', () => {
+  assert.equal(classifyPerson(PERSON, () => solid(...DARK_NAVY)), 'officer');
+});
+
+test('dark jacket with light trousers is a pedestrian', () => {
+  const sample = outfit(solid(...BLACK), mixed(KHAKI, BLACK, 0.4));
+  assert.equal(classifyPerson(PERSON, sample), 'pedestrian');
+});
+
+test('navy shirt with light trousers is a pedestrian', () => {
+  assert.equal(classifyPerson(PERSON, outfit(solid(...NAVY), solid(...KHAKI))), 'pedestrian');
 });
 
 test('plain black outfit without a belt is a pedestrian', () => {

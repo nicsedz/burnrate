@@ -5,18 +5,18 @@
  * seconds on a busy GPU. On the main thread that freezes the tab until Chrome kills it.
  *
  * Receives: { type: 'frame', bitmap, now, session } | { type: 'reset', session }
- * Sends:    { type: 'ready' } | { type: 'load-failed', message }
+ * Sends:    { type: 'progress', fraction } | { type: 'ready' } | { type: 'load-failed', message }
  *           { type: 'tracked', tracker, session } | { type: 'frame-failed', message }
  */
 
 importScripts(
   'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js',
   'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js',
-  'classify.js?v=1',
-  'tracker.js?v=1'
+  'classify.js?v=2',
+  'tracker.js?v=2'
 );
 
-const MODEL_CONFIG    = { base: 'lite_mobilenet_v2' };
+const MODEL_URL       = 'model/model.json'; // half-size copy, see model/README.md
 const MAX_DETECTIONS  = 20;
 const WEAK_SCORE      = 0.3; // enough to keep following someone already tracked
 const STRONG_SCORE    = { person: 0.5, vehicle: 0.65 }; // needed to start tracking
@@ -76,11 +76,18 @@ async function trackFrame({ bitmap, now }) {
   self.postMessage({ type: 'tracked', tracker, session });
 }
 
+function downloadModel() {
+  // TensorFlow reports the download as the first half of its progress.
+  const onProgress = loaded =>
+    self.postMessage({ type: 'progress', fraction: Math.min(1, loaded * 2) });
+  return cocoSsd.load({ modelUrl: tf.io.http(MODEL_URL, { onProgress }) });
+}
+
 async function loadModel() {
   try {
-    model = await cocoSsd.load(MODEL_CONFIG).catch(err => {
+    model = await downloadModel().catch(err => {
       console.warn('Model load failed, retrying:', err);
-      return cocoSsd.load(MODEL_CONFIG);
+      return downloadModel();
     });
     await model.detect(frameCanvas); // warm up now, while the user is on the splash screen
     self.postMessage({ type: 'ready' });

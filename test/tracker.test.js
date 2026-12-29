@@ -76,13 +76,38 @@ test('officer taking the spot a pedestrian left is counted', () => {
   assert.equal(state.seen.officer, 1);
 });
 
-test('confirmed tracks are never classified again', () => {
+test('confirmed officers are never classified again', () => {
   const locked = run(() => [det('officer', [100, 100, 100, 250])]);
   let calls = 0;
   run(() => [det('officer', [100, 100, 100, 250])], {
     state: locked, start: 2000, classifier: d => { calls++; return d.type; },
   });
   assert.equal(calls, 0);
+});
+
+test('officer first misread as a pedestrian is corrected and counted once', () => {
+  const box = [100, 100, 100, 250];
+  const misread = run(() => [det('pedestrian', box)]);
+  assert.equal(misread.tracks[0].confirmedType, 'pedestrian');
+  const state = run(() => [det('officer', box)], { state: misread, start: 2000, frames: 40 });
+  assert.equal(state.tracks[0].confirmedType, 'officer');
+  assert.equal(state.seen.officer, 1);
+});
+
+test('police car first misread as civilian is corrected', () => {
+  const box = [100, 100, 400, 250];
+  const misread = run(() => [det('civilian_vehicle', box)]);
+  const state = run(() => [det('vehicle', box)], { state: misread, start: 2000, frames: 40 });
+  assert.equal(state.seen.vehicle, 1);
+});
+
+test('pedestrian stays a pedestrian through frequent misreads', () => {
+  // 2 of every 3 reads say officer: enough for a first read, not enough to overturn one
+  const box = [100, 100, 100, 250];
+  const locked = run(() => [det('pedestrian', box)]);
+  const state = run(i => [det(i % 3 ? 'officer' : 'pedestrian', box)], { state: locked, start: 2000, frames: 80 });
+  assert.equal(state.tracks[0].confirmedType, 'pedestrian');
+  assert.equal(state.seen.officer, 0);
 });
 
 test('unknown results never confirm a type', () => {

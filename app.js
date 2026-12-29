@@ -116,8 +116,14 @@ function startDetector() {
     return null;
   }
 
-  const worker = new Worker('detector-worker.js?v=1');
+  const worker = new Worker('detector-worker.js?v=2');
   const handlers = {
+    'progress': ({ fraction }) => {
+      DETECTOR_STATUS.loading = fraction < 1
+        ? `Loading AI model… ${Math.round(fraction * 100)}%`
+        : 'Starting AI model…';
+      setDetectorState('loading');
+    },
     'ready': () => setDetectorState('ready'),
     'load-failed': () => setDetectorState('failed'),
     'tracked': data => {

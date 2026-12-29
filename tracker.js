@@ -13,6 +13,9 @@ const COUNTED_TYPES = ['officer', 'vehicle'];
 // ── Voting: a track's type is locked in once enough passes agree ─────────────
 const BASE_VOTING      = { windowMs: 1200, threshold: 0.60, minVotes: 5 };
 const MAX_VOTING       = { windowMs: 3000, threshold: 0.80, minVotes: 10 };
+// People and cars labeled not-NYPD keep being rechecked, so a bad first read can be
+// corrected. Overturning a label takes a stronger majority than setting the first one.
+const RECHECK_THRESHOLD = 0.80;
 // Crowds cause more misreads, so ask for more evidence past this many tracks.
 const CROWD_SCALE_START = 4;
 
@@ -132,9 +135,15 @@ function addVote(track, type, now, rules) {
 
   const countOf = candidate => votes.filter(vote => vote === candidate).length;
   const [winner] = [...new Set(votes)].sort((a, b) => countOf(b) - countOf(a));
-  const hasMajority = countOf(winner) / votes.length >= rules.threshold;
-  // Without a clear majority, start a fresh round of voting.
-  return { ...track, votes: [], votingSince: null, confirmedType: hasMajority ? winner : null };
+  const threshold = track.confirmedType === null
+    ? rules.threshold
+    : Math.max(rules.threshold, RECHECK_THRESHOLD);
+  const hasMajority = countOf(winner) / votes.length >= threshold;
+  // Either way, the next vote starts a fresh round.
+  return {
+    ...track, votes: [], votingSince: null,
+    confirmedType: hasMajority ? winner : track.confirmedType,
+  };
 }
 
 // ── Track lifecycle ──────────────────────────────────────────────────────────
@@ -165,8 +174,8 @@ function isDuplicate(detection, tracks) {
 
 /**
  * Advances the tracker by one detection pass.
- * `classify(detection)` returns a type or 'unknown'; it is only called for tracks
- * whose type isn't confirmed yet.
+ * `classify(detection)` returns a type or 'unknown'; it is not called for tracks already
+ * confirmed as NYPD.
  */
 function updateTracks(state, detections, now, classify) {
   const alive = state.tracks.filter(track =>
@@ -175,7 +184,7 @@ function updateTracks(state, detections, now, classify) {
   const matched = new Set(matches.values());
   const rules = getVotingRules(alive.length);
 
-  const vote = (track, detection) => (track.confirmedType === null && detection.isStrong
+  const vote = (track, detection) => (!isCounted(track) && detection.isStrong
     ? addVote(track, classify(detection), now, rules)
     : track);
 

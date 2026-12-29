@@ -1,80 +1,73 @@
 /**
- * costs.js — NYPD Cost Constants
+ * costs.js — NYPD cost constants and cost math
  *
  * Sources:
  *  - NYC FY2024 Adopted Budget (OMB), NYPD Agency Budget
  *  - Citizens Budget Commission: "NYPD Personnel Cost" (2023)
- *  - NYPD Annual Report headcount: ~35,000 officers
  *  - NYPD fleet budget approx $437M/yr, ~9,000 vehicles
  *
  * Methodology:
- *  Officer: avg total compensation ~$113,000/yr (salary ~$72k + benefits ~$41k)
- *    → $113,000 / 52,560 minutes/yr = ~$2.15/min (rounded to $2.17 w/ overhead)
+ *  Officer: avg total compensation is ~$113,000/yr for officers and ~$138,000/yr
+ *  for sergeants. A camera can't read rank, so everyone is charged one blended rate
+ *  (~15% supervisors), spread over a 2,080-hour paid work year.
+ *    → $116,750 / 124,800 min ≈ $0.94/min
  *
- *  Sergeant: avg total compensation ~$138,000/yr (salary ~$90k + benefits)
- *    → $138,000 / 52,560 minutes/yr ≈ $2.63/min (rounded to $2.65)
- *
- *  Vehicle: $437M fleet budget / 9,000 vehicles / 525,600 min/yr ≈ $0.92/min
- *    → Conservative estimate used: $0.83/min (active patrol hours only)
+ *  Vehicle: fleet budget spread over every vehicle and every minute of the year.
+ *    → $437M / 9,000 vehicles / 525,600 min ≈ $0.09/min
  */
 
+const OFFICER_COMPENSATION   = 113_000;
+const SERGEANT_COMPENSATION  = 138_000;
+const SUPERVISOR_SHARE       = 0.15;
+const PAID_MINUTES_PER_YEAR  = 2_080 * 60;
+
+const FLEET_BUDGET           = 437_000_000;
+const FLEET_SIZE             = 9_000;
+const MINUTES_PER_YEAR       = 365 * 24 * 60;
+
+const MS_PER_MINUTE          = 60_000;
+
+// Rounded to the cent so the rate shown on screen is exactly the rate charged.
+const roundToCents = dollars => Math.round(dollars * 100) / 100;
+
 const COSTS = {
-  // Cost per minute in dollars
-  officer:   2.17,
-  sergeant:  2.65,
-  vehicle:   0.83,
-  pedestrian: 0,
-
-  // COCO-SSD class names we treat as persons (classified further client-side)
-  officerClasses: new Set(['person']),
-
-  // COCO-SSD class names we treat as NYPD vehicles
-  vehicleClasses: new Set(['car', 'truck', 'bus', 'motorcycle']),
-
-  // Minimum confidence threshold to draw a box (0–1)
-  minConfidence: 0.45,
+  // Dollars per minute. Types not listed here cost nothing.
+  perMinute: {
+    officer: roundToCents(
+      (OFFICER_COMPENSATION * (1 - SUPERVISOR_SHARE) + SERGEANT_COMPENSATION * SUPERVISOR_SHARE)
+      / PAID_MINUTES_PER_YEAR
+    ),
+    vehicle: roundToCents(FLEET_BUDGET / FLEET_SIZE / MINUTES_PER_YEAR),
+  },
 
   labels: {
     officer:          'NYPD OFFICER',
-    sergeant:         'NYPD SGT',
+    vehicle:          'NYPD VEHICLE',
     pedestrian:       'PEDESTRIAN',
     civilian_vehicle: 'CIVILIAN VEHICLE',
-    car:              'NYPD VEHICLE',
-    truck:            'NYPD VEHICLE',
-    bus:              'NYPD VEHICLE',
-    motorcycle:       'NYPD VEHICLE',
   },
 
   colors: {
-    officer:              '#453CFF',
-    sergeant:             '#FF3C3C',
-    pedestrian:           '#FFFFFF',
-    civilian_vehicle:     '#FFFFFF',
-    vehicle:              '#ffb800',
-    officerText:          '#f5f5f0',
-    sergeantText:         '#f5f5f0',
-    pedestrianText:       '#0a0a0a',
-    civilian_vehicleText: '#0a0a0a',
-    vehicleText:          '#0a0a0a',
+    officer:          { box: '#453CFF', text: '#f5f5f0' },
+    vehicle:          { box: '#453CFF', text: '#f5f5f0' },
+    pedestrian:       { box: '#FFFFFF', text: '#0a0a0a' },
+    civilian_vehicle: { box: '#FFFFFF', text: '#0a0a0a' },
   },
 
   getCostPerMinute(type) {
-    if (type === 'officer')    return this.officer;
-    if (type === 'sergeant')   return this.sergeant;
-    if (type === 'pedestrian' || type === 'civilian_vehicle') return 0;
-    if (this.vehicleClasses.has(type)) return this.vehicle;
-    return null;
+    return this.perMinute[type] ?? 0;
   },
 
-  getLabel(type) {
-    return this.labels[type] || type.toUpperCase();
+  /** Total dollars per minute for counts such as { officer: 2, vehicle: 1 }. */
+  getCombinedRate(counts) {
+    return Object.entries(counts)
+      .reduce((sum, [type, count]) => sum + count * this.getCostPerMinute(type), 0);
   },
 
-  getBoxColor(type) {
-    return this.colors[type] || this.colors.officer;
-  },
-
-  getTextColor(type) {
-    return this.colors[type + 'Text'] || this.colors.officerText;
+  /** New running total after `elapsedMs` at `ratePerMinute`. */
+  accrue(total, ratePerMinute, elapsedMs) {
+    return total + ratePerMinute * (elapsedMs / MS_PER_MINUTE);
   },
 };
+
+if (typeof module !== 'undefined') module.exports = COSTS;

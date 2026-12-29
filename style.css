@@ -298,17 +298,16 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* hide the raw video — we draw it on canvas */
-  opacity: 0;
   pointer-events: none;
 }
 
+/* Transparent layer above the video: only boxes are drawn here */
 #overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  background: rgba(0, 0, 0, 0.08);
 }
 
 /* ===== HUD ===== */

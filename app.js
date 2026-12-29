@@ -26,7 +26,6 @@ const closeDrawer   = document.getElementById('closeDrawer');
 // ── Settings ──────────────────────────────────────────────────────────────────
 const DETECTION_INTERVAL_MS = 125; // at most 8 passes a second
 const TICK_MS               = 1000;
-const READY_MESSAGE         = 'Detector ready. Point at officers or vehicles.';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let detectorState = 'loading'; // 'loading' | 'ready' | 'failed'
@@ -92,7 +91,7 @@ async function startCamera() {
 // ── Detector ──────────────────────────────────────────────────────────────────
 const DETECTOR_STATUS = {
   loading: 'Camera active. Loading AI model…',
-  ready:   READY_MESSAGE,
+  ready:   'Vehicles ready. Loading officer recognition…',
   failed:  'Model load failed. Try refreshing.',
 };
 
@@ -105,6 +104,12 @@ function setDetectorState(state) {
   if (isRunning) showDetectorStatus();
 }
 
+const RECOGNIZER_STATUS = {
+  loading: fraction => `Vehicles ready. Loading officer recognition… ${Math.round(fraction * 100)}%`,
+  ready:   () => 'Detector ready. Point at officers or vehicles.',
+  failed:  () => 'Officer recognition failed to load. Vehicles only. Try refreshing.',
+};
+
 let onFrameDone = null; // set while the worker is busy with a frame
 
 // Created as soon as the page loads, so the model is usually ready by the time the user
@@ -116,7 +121,7 @@ function startDetector() {
     return null;
   }
 
-  const worker = new Worker('detector-worker.js?v=2');
+  const worker = new Worker('detector-worker.js?v=3');
   const handlers = {
     'progress': ({ fraction }) => {
       DETECTOR_STATUS.loading = fraction < 1
@@ -126,9 +131,13 @@ function startDetector() {
     },
     'ready': () => setDetectorState('ready'),
     'load-failed': () => setDetectorState('failed'),
+    'recognizer': ({ state, fraction }) => {
+      DETECTOR_STATUS.ready = RECOGNIZER_STATUS[state](fraction);
+      setDetectorState('ready');
+    },
     'tracked': data => {
       if (data.session === session) tracker = data.tracker;
-      if (statusMsg.textContent !== READY_MESSAGE) setStatus(READY_MESSAGE);
+      if (statusMsg.textContent !== DETECTOR_STATUS.ready) showDetectorStatus();
       onFrameDone?.();
     },
     'frame-failed': () => {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NYPD Cost Counter</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -74,8 +74,9 @@
       <ul>
         <li><strong>Officer cost:</strong> $0.94/min — based on ~$117k avg total compensation (salary + benefits + pension, blended across officers and sergeants) over a 2,080-hour paid work year, NYC FY2024 Adopted Budget.</li>
         <li><strong>NYPD vehicle:</strong> $0.09/min — based on ~$437M annual fleet budget / ~9,000 vehicles, spread over every minute of the year.</li>
-        <li><strong>Detection:</strong> Uses TensorFlow.js COCO-SSD model running locally in your browser. Detected persons are analyzed for NYPD navy-blue uniform colors — officers are counted; pedestrians are shown with a dashed white box and excluded from the cost total. Cars, trucks, buses, and motorcycles are counted when their colors match NYPD markings.</li>
+        <li><strong>Detection:</strong> Runs entirely in your browser; no video leaves your device. TensorFlow.js COCO-SSD finds people and vehicles, then Apple&rsquo;s MobileCLIP, trained further on photos of NYPD officers, decides who is in uniform. Officers are counted; pedestrians are shown with a dashed white box and excluded from the cost total. Cars, trucks, buses, and motorcycles are counted when their colors match NYPD markings.</li>
         <li><strong>Total:</strong> Everyone seen so far keeps adding to the total until you reset, even after leaving the frame.</li>
+        <li><strong>Model license:</strong> Apple Machine Learning Research Model is licensed under the Apple Machine Learning Research Model License Agreement (<a href="model/mobileclip/LICENSE_MODELS" target="_blank" rel="noopener">read it</a>). Noncommercial research use only.</li>
         <li><strong>Accuracy note:</strong> Detection is probabilistic. This tool is for public awareness and educational purposes.</li>
       </ul>
       <div class="sources">
@@ -95,7 +96,7 @@
 
   <!-- Scripts -->
   <script src="costs.js?v=7" defer></script>
-  <script src="tracker.js?v=2" defer></script>
-  <script src="app.js?v=19" defer></script>
+  <script src="tracker.js?v=3" defer></script>
+  <script src="app.js?v=20" defer></script>
 </body>
 </html>

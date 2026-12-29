@@ -5,7 +5,11 @@
  *
  * Detection: { group: 'person'|'vehicle', bbox: [x, y, w, h], isStrong: boolean }
  *   Weak (low-confidence) detections can keep a track alive but never start one or vote.
- * Track: { id, group, bbox, velocity, votes, votingSince, confirmedType, lastSeen }
+ * Track: { id, group, bbox, velocity, votes, votingSince, confirmedType, lastSeen,
+ *          isStrong, lastChecked }
+ *
+ * Vehicles get a vote on every pass, through `classify`. People are recognized by a slower
+ * model, one look at a time: nextToRecognize() picks who, addRecognition() adds the vote.
  */
 
 const COUNTED_TYPES = ['officer', 'vehicle'];
@@ -16,6 +20,9 @@ const MAX_VOTING       = { windowMs: 3000, threshold: 0.80, minVotes: 10 };
 // People and cars labeled not-NYPD keep being rechecked, so a bad first read can be
 // corrected. Overturning a label takes a stronger majority than setting the first one.
 const RECHECK_THRESHOLD = 0.80;
+// Each look by the recognition model is far more reliable than a color check.
+const RECOGNITION_VOTING  = { windowMs: 0, threshold: 0.60, minVotes: 3 };
+const RECHECK_INTERVAL_MS = 1000;
 // Crowds cause more misreads, so ask for more evidence past this many tracks.
 const CROWD_SCALE_START = 4;
 
@@ -163,6 +170,7 @@ function startTrack(id, { group, bbox }, now) {
   return {
     id, group, bbox, velocity: [0, 0],
     votes: [], votingSince: null, confirmedType: null, lastSeen: now,
+    isStrong: true, lastChecked: 0,
   };
 }
 
@@ -170,6 +178,14 @@ function isDuplicate(detection, tracks) {
   return tracks.some(track => track.group === detection.group
     && intersection(track.bbox, detection.bbox)
       > DUPLICATE_CONTAINMENT * Math.min(area(track.bbox), area(detection.bbox)));
+}
+
+function addNewlyCounted(seen, before, after) {
+  const wasCounted = new Set(before.filter(isCounted).map(track => track.id));
+  return after
+    .filter(track => isCounted(track) && !wasCounted.has(track.id))
+    .reduce((counts, { confirmedType }) =>
+      ({ ...counts, [confirmedType]: counts[confirmedType] + 1 }), seen);
 }
 
 /**
@@ -190,7 +206,9 @@ function updateTracks(state, detections, now, classify) {
 
   const continued = alive.map(track => {
     const detection = matches.get(track.id);
-    return detection ? vote(moveTrack(track, detection.bbox, now), detection) : track;
+    if (!detection) return track;
+    const moved = { ...moveTrack(track, detection.bbox, now), isStrong: detection.isStrong };
+    return vote(moved, detection);
   });
 
   const { tracks, nextId } = detections
@@ -202,13 +220,37 @@ function updateTracks(state, detections, now, classify) {
       return { tracks: [...acc.tracks, track], nextId: acc.nextId + 1 };
     }, { tracks: continued, nextId: state.nextId });
 
-  const wasCounted = new Set(alive.filter(isCounted).map(track => track.id));
-  const seen = tracks
-    .filter(track => isCounted(track) && !wasCounted.has(track.id))
-    .reduce((counts, { confirmedType }) =>
-      ({ ...counts, [confirmedType]: counts[confirmedType] + 1 }), state.seen);
+  return { tracks, nextId, seen: addNewlyCounted(state.seen, alive, tracks), updatedAt: now };
+}
 
-  return { tracks, nextId, seen, updatedAt: now };
+// ── Recognizing people ───────────────────────────────────────────────────────
+/** The person most worth a look right now, or null. */
+function nextToRecognize(state, now) {
+  const isDue = track => track.confirmedType === null
+    || now - track.lastChecked >= RECHECK_INTERVAL_MS;
+  const isDecided = track => Number(track.confirmedType !== null);
+  const [next = null] = state.tracks
+    .filter(track => track.group === 'person' && track.isStrong && track.lastSeen === now)
+    .filter(track => !isCounted(track) && isDue(track))
+    // Finishing one person at a time gives the first answer sooner.
+    .sort((a, b) => isDecided(a) - isDecided(b)
+      || b.votes.length - a.votes.length
+      || a.lastChecked - b.lastChecked);
+  return next;
+}
+
+function markChecked(state, id, now) {
+  return {
+    ...state,
+    tracks: state.tracks.map(track => (track.id === id ? { ...track, lastChecked: now } : track)),
+  };
+}
+
+function addRecognition(state, id, type) {
+  const tracks = state.tracks.map(track => (track.id === id && !isCounted(track)
+    ? addVote(track, type, 0, RECOGNITION_VOTING)
+    : track));
+  return { ...state, tracks, seen: addNewlyCounted(state.seen, state.tracks, tracks) };
 }
 
 /** How many confirmed NYPD officers and vehicles are on screen right now. */
@@ -217,5 +259,8 @@ function countInView(state, now) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { createTrackerState, updateTracks, countInView, isInView, predictBox, smoothBox };
+  module.exports = {
+    createTrackerState, updateTracks, countInView, isInView, predictBox, smoothBox,
+    nextToRecognize, markChecked, addRecognition,
+  };
 }

@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTrackerState, updateTracks, countInView, predictBox, smoothBox } = require('../tracker.js');
+const {
+  createTrackerState, updateTracks, countInView, predictBox, smoothBox,
+  nextToRecognize, markChecked, addRecognition,
+} = require('../tracker.js');
 
 const FRAME_MS = 125;
 const LOCK_FRAMES = 16; // 2 seconds, comfortably past the voting window
@@ -173,4 +176,67 @@ test('smoothed box closes the same distance regardless of frame rate', () => {
   const twoSteps = smoothBox(smoothBox(from, to, 16), to, 16);
   assert.ok(Math.abs(oneStep[0] - twoSteps[0]) < 1e-9);
   assert.ok(oneStep[0] > 0 && oneStep[0] < 100);
+});
+
+// ── People recognized by the slower model, one look at a time ────────────────
+const person = (bbox, extra) => det('unknown', bbox, extra);
+const LEFT = [100, 100, 100, 250], RIGHT = [500, 100, 100, 250];
+const look = (state, id, types) => types.reduce((s, type) => addRecognition(s, id, type), state);
+
+test('three agreeing looks confirm an officer and count them once', () => {
+  const seen = run(() => [person(LEFT)], { frames: 1 });
+  const twoLooks = look(seen, 1, ['officer', 'officer']);
+  assert.equal(twoLooks.tracks[0].confirmedType, null);
+  const state = look(twoLooks, 1, ['officer', 'officer', 'officer', 'officer']);
+  assert.equal(state.tracks[0].confirmedType, 'officer');
+  assert.equal(state.seen.officer, 1);
+});
+
+test('one bad look out of three does not change the answer', () => {
+  const seen = run(() => [person(LEFT)], { frames: 1 });
+  assert.equal(look(seen, 1, ['officer', 'pedestrian', 'officer']).seen.officer, 1);
+  assert.equal(look(seen, 1, ['pedestrian', 'officer', 'pedestrian']).seen.officer, 0);
+});
+
+test('officer first recognized as a pedestrian is corrected only by a unanimous round', () => {
+  const misread = look(run(() => [person(LEFT)], { frames: 1 }), 1, Array(3).fill('pedestrian'));
+  assert.equal(look(misread, 1, ['officer', 'pedestrian', 'officer']).seen.officer, 0);
+  assert.equal(look(misread, 1, ['officer', 'officer', 'officer']).seen.officer, 1);
+});
+
+test('a look at someone who has already left is ignored', () => {
+  const state = run(() => [person(LEFT)], { frames: 1 });
+  assert.deepEqual(addRecognition(state, 99, 'officer'), state);
+});
+
+test('someone already part way through is looked at before a new arrival', () => {
+  const state = look(run(() => [person(LEFT), person(RIGHT)], { frames: 1 }), 2, ['officer']);
+  assert.equal(nextToRecognize(state, 0).id, 2);
+});
+
+test('people take turns when nothing else separates them', () => {
+  const state = run(() => [person(LEFT), person(RIGHT)], { frames: 1, start: 5000 });
+  const first = nextToRecognize(state, 5000).id;
+  assert.notEqual(nextToRecognize(markChecked(state, first, 5000), 5000).id, first);
+});
+
+test('undecided people come before pedestrians, who are rechecked at most once a second', () => {
+  const both = run(() => [person(LEFT), person(RIGHT)], { frames: 1, start: 5000 });
+  const state = markChecked(look(both, 1, Array(3).fill('pedestrian')), 1, 5000);
+  assert.equal(nextToRecognize(state, 5000).id, 2);
+
+  const alone = scene => updateTracks(state, [person(LEFT)], scene, classify);
+  assert.equal(nextToRecognize(alone(5500), 5500), null);
+  assert.equal(nextToRecognize(alone(6000), 6000).id, 1);
+});
+
+test('officers, vehicles, weak detections and people out of frame are not looked at', () => {
+  const officer = look(run(() => [person(LEFT)], { frames: 1 }), 1, Array(3).fill('officer'));
+  assert.equal(nextToRecognize(officer, 0), null);
+  assert.equal(nextToRecognize(run(() => [det('vehicle', LEFT)], { frames: 1 }), 0), null);
+
+  const seen = run(() => [person(LEFT)], { frames: 1 });
+  const weak = updateTracks(seen, [person(LEFT, { isStrong: false })], 125, classify);
+  assert.equal(nextToRecognize(weak, 125), null);
+  assert.equal(nextToRecognize(updateTracks(seen, [], 125, classify), 125), null);
 });

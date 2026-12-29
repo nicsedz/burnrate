@@ -539,7 +539,8 @@ html, body {
   color: rgba(245,245,240,0.6);
 }
 
-.contact a {
+.contact a,
+#infoDrawer li a {
   color: rgba(245,245,240,0.55);
   text-decoration: underline;
   text-underline-offset: 2px;

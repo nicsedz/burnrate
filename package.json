@@ -1,0 +1,7 @@
+{
+  "name": "burnrate",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -4,11 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NYPD Cost Counter</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
 </head>
 <body>
 
@@ -17,12 +16,12 @@
 
     <!-- Scattered photos -->
     <div class="splash-images">
-      <img class="splash-img img-p1" src="cop1.jpeg"    alt="">
-      <img class="splash-img img-p2" src="copfig1.png"  alt="">
-      <img class="splash-img img-p3" src="cop2.jpeg"    alt="">
-      <img class="splash-img img-p4" src="copfig2.png"  alt="">
-      <img class="splash-img img-p5" src="copfig3.png"  alt="">
-      <img class="splash-img img-p6" src="cop3.jpeg"    alt="">
+      <img class="splash-img img-p1" src="cop1.webp"    alt="">
+      <img class="splash-img img-p2" src="copfig1.webp"  alt="">
+      <img class="splash-img img-p3" src="cop2.webp"    alt="">
+      <img class="splash-img img-p4" src="copfig2.webp"  alt="">
+      <img class="splash-img img-p5" src="copfig3.webp"  alt="">
+      <img class="splash-img img-p6" src="cop3.webp" loading="lazy" alt="">
     </div>
 
     <div class="splash-inner">
@@ -37,7 +36,7 @@
       <button id="startBtn">ENTER SITE</button>
 
       <div class="methodology">
-        Cost Methodology: Average Officer: $2.17/Min &bull; NYPD Vehicle: $0.83/Min<br>
+        Cost Methodology: Average Officer: $0.94/Min &bull; NYPD Vehicle: $0.09/Min<br>
         <span>Based On NYC FY2024 Budget &amp; NYPD Headcount Data</span>
       </div>
     </div>
@@ -57,7 +56,7 @@
           <div id="recIndicator"><span class="dot"></span> LIVE</div>
         </div>
         <div id="totalAmount">$0.00</div>
-        <div class="hud-sublabel"><span id="detectionCount">0</span> DETECTED - <span id="elapsedTime">0:00</span> ELAPSED</div>
+        <div class="hud-sublabel"><span id="seenCount">0</span> SEEN SO FAR - <span id="inViewCount">0</span> IN VIEW - <span id="elapsedTime">0:00</span> ELAPSED</div>
       </div>
     </div>
 
@@ -73,9 +72,11 @@
       <button id="closeDrawer">✕ CLOSE</button>
       <h2>Methodology</h2>
       <ul>
-        <li><strong>Officer cost:</strong> $2.17/min — based on ~$113k avg total compensation (salary + benefits + pension), NYC FY2024 Adopted Budget.</li>
-        <li><strong>NYPD vehicle:</strong> $0.83/min — based on ~$437M fleet budget / ~35,000 vehicle-hours daily.</li>
-        <li><strong>Detection:</strong> Uses TensorFlow.js COCO-SSD model running locally in your browser. Detected persons are analyzed for NYPD navy-blue uniform colors — officers and sergeants are counted; pedestrians are shown with a dashed gray box and excluded from the cost total. Cars, trucks, and buses are counted as NYPD vehicles.</li>
+        <li><strong>Officer cost:</strong> $0.94/min — based on ~$117k avg total compensation (salary + benefits + pension, blended across officers and sergeants) over a 2,080-hour paid work year, NYC FY2024 Adopted Budget.</li>
+        <li><strong>NYPD vehicle:</strong> $0.09/min — based on ~$437M annual fleet budget / ~9,000 vehicles, spread over every minute of the year.</li>
+        <li><strong>Detection:</strong> Runs entirely in your browser; no video leaves your device. TensorFlow.js COCO-SSD finds people and vehicles, then Apple&rsquo;s MobileCLIP, trained further on photos of NYPD officers, decides who is in uniform. Officers are counted; pedestrians are shown with a dashed white box and excluded from the cost total. Cars, trucks, buses, and motorcycles are counted when their colors match NYPD markings.</li>
+        <li><strong>Total:</strong> Everyone seen so far keeps adding to the total until you reset, even after leaving the frame.</li>
+        <li><strong>Model license:</strong> Apple Machine Learning Research Model is licensed under the Apple Machine Learning Research Model License Agreement (<a href="model/mobileclip/LICENSE_MODELS" target="_blank" rel="noopener">read it</a>). Noncommercial research use only.</li>
         <li><strong>Accuracy note:</strong> Detection is probabilistic. This tool is for public awareness and educational purposes.</li>
       </ul>
       <div class="sources">
@@ -94,9 +95,8 @@
   </div>
 
   <!-- Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
-  <script src="costs.js?v=6" defer></script>
-  <script src="app.js?v=16" defer></script>
+  <script src="costs.js?v=7" defer></script>
+  <script src="tracker.js?v=3" defer></script>
+  <script src="app.js?v=20" defer></script>
 </body>
 </html>
